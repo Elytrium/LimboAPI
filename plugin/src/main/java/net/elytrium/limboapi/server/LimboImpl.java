@@ -203,6 +203,7 @@ public class LimboImpl implements Limbo {
     JoinGamePacket joinGame120 = this.createJoinGamePacket(ProtocolVersion.MINECRAFT_1_20);
     JoinGamePacket joinGame121 = this.createJoinGamePacket(ProtocolVersion.MINECRAFT_1_21);
     JoinGamePacket joinGame1212 = this.createJoinGamePacket(ProtocolVersion.MINECRAFT_1_21_2);
+    JoinGamePacket joinGame263 = this.createJoinGamePacket(ProtocolVersion.MINECRAFT_26_3);
 
     final PreparedPacket joinPackets = this.plugin.createPreparedPacket()
         .prepare(legacyJoinGame, ProtocolVersion.MINIMUM_VERSION, ProtocolVersion.MINECRAFT_1_15_2)
@@ -236,7 +237,9 @@ public class LimboImpl implements Limbo {
     this.createFastClientServerSwitch(joinGame121, ProtocolVersion.MINECRAFT_1_21)
         .forEach(minecraftPacket -> fastRejoinPackets.prepare(minecraftPacket, ProtocolVersion.MINECRAFT_1_21, ProtocolVersion.MINECRAFT_1_21));
     this.createFastClientServerSwitch(joinGame1212, ProtocolVersion.MINECRAFT_1_21_2)
-        .forEach(minecraftPacket -> fastRejoinPackets.prepare(minecraftPacket, ProtocolVersion.MINECRAFT_1_21_2));
+        .forEach(minecraftPacket -> fastRejoinPackets.prepare(minecraftPacket, ProtocolVersion.MINECRAFT_1_21_2, ProtocolVersion.MINECRAFT_26_2));
+    this.createFastClientServerSwitch(joinGame263, ProtocolVersion.MINECRAFT_26_3)
+        .forEach(minecraftPacket -> fastRejoinPackets.prepare(minecraftPacket, ProtocolVersion.MINECRAFT_26_3));
 
     this.joinPackets = this.addPostJoin(joinPackets);
     this.fastRejoinPackets = this.addPostJoin(fastRejoinPackets);
@@ -993,9 +996,7 @@ public class LimboImpl implements Limbo {
     joinGame.setEntityId(1);
     joinGame.setIsHardcore(true);
     joinGame.setGamemode(this.gameMode);
-    // TODO: velocity bug: game uses GameType.OPTIONAL_STREAM_CODEC for 26.3+, but velocity encode optional as single byte.
-    //   should work fine even if set to 0. affects only f3+f4 gamemode switching menu.
-    joinGame.setPreviousGamemode((short) 0);
+    joinGame.setPreviousGamemode(version.noLessThan(ProtocolVersion.MINECRAFT_26_3) ? 0 : -1);
     joinGame.setDimension(dimension.getModernID());
     joinGame.setDifficulty((short) 0);
     // TODO: different JoinGame packets for different login types,
