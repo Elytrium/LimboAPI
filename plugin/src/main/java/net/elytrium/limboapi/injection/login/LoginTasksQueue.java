@@ -90,6 +90,7 @@ public class LoginTasksQueue {
   private static final MethodHandle CONNECT_TO_INITIAL_SERVER_METHOD;
   private static final MethodHandle SERVER_ID_HASH_GETTER;
   private static final MethodHandle SET_CLIENT_BRAND;
+  private static final MethodHandle SET_CLIENT_MODLIST;
   public static final BiConsumer<ClientConfigSessionHandler, String> BRAND_CHANNEL_SETTER;
 
   private final LimboAPI plugin;
@@ -268,6 +269,7 @@ public class LoginTasksQueue {
           try {
             this.server.getEventManager().fireAndForget(new PlayerClientBrandEvent(this.player, sessionHandler.getBrand()));
             SET_CLIENT_BRAND.invokeExact(this.player, sessionHandler.getBrand());
+            SET_CLIENT_MODLIST.invokeExact(this.player, sessionHandler.getModList());
             BRAND_CHANNEL_SETTER.accept(configHandler, "minecraft:brand");
           } catch (Throwable e) {
             throw new ReflectionException(e);
@@ -316,6 +318,9 @@ public class LoginTasksQueue {
 
       SET_CLIENT_BRAND = MethodHandles.privateLookupIn(ConnectedPlayer.class, MethodHandles.lookup())
           .findVirtual(ConnectedPlayer.class, "setClientBrand", MethodType.methodType(void.class, String.class));
+
+      SET_CLIENT_MODLIST = MethodHandles.privateLookupIn(ConnectedPlayer.class, MethodHandles.lookup())
+          .findVirtual(ConnectedPlayer.class, "setClientModList", MethodType.methodType(void.class, byte[].class));
 
       Field brandChannelField = ClientConfigSessionHandler.class.getDeclaredField("brandChannel");
       brandChannelField.setAccessible(true);

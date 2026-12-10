@@ -204,6 +204,7 @@ public class LimboImpl implements Limbo {
     JoinGamePacket joinGame121 = this.createJoinGamePacket(ProtocolVersion.MINECRAFT_1_21);
     JoinGamePacket joinGame1212 = this.createJoinGamePacket(ProtocolVersion.MINECRAFT_1_21_2);
     JoinGamePacket joinGame263 = this.createJoinGamePacket(ProtocolVersion.MINECRAFT_26_3);
+    JoinGamePacket joinGame264 = this.createJoinGamePacket(ProtocolVersion.MINECRAFT_26_4);
 
     final PreparedPacket joinPackets = this.plugin.createPreparedPacket()
         .prepare(legacyJoinGame, ProtocolVersion.MINIMUM_VERSION, ProtocolVersion.MINECRAFT_1_15_2)
@@ -239,7 +240,9 @@ public class LimboImpl implements Limbo {
     this.createFastClientServerSwitch(joinGame1212, ProtocolVersion.MINECRAFT_1_21_2)
         .forEach(minecraftPacket -> fastRejoinPackets.prepare(minecraftPacket, ProtocolVersion.MINECRAFT_1_21_2, ProtocolVersion.MINECRAFT_26_2));
     this.createFastClientServerSwitch(joinGame263, ProtocolVersion.MINECRAFT_26_3)
-        .forEach(minecraftPacket -> fastRejoinPackets.prepare(minecraftPacket, ProtocolVersion.MINECRAFT_26_3));
+        .forEach(minecraftPacket -> fastRejoinPackets.prepare(minecraftPacket, ProtocolVersion.MINECRAFT_26_3, ProtocolVersion.MINECRAFT_26_3));
+    this.createFastClientServerSwitch(joinGame264, ProtocolVersion.MINECRAFT_26_4)
+        .forEach(minecraftPacket -> fastRejoinPackets.prepare(minecraftPacket, ProtocolVersion.MINECRAFT_26_4));
 
     this.joinPackets = this.addPostJoin(joinPackets);
     this.fastRejoinPackets = this.addPostJoin(fastRejoinPackets);
@@ -258,11 +261,12 @@ public class LimboImpl implements Limbo {
     this.createRegistrySyncModern(configPackets, ProtocolVersion.MINECRAFT_1_21_5, ProtocolVersion.MINECRAFT_1_21_9);
     this.createRegistrySyncModern(configPackets, ProtocolVersion.MINECRAFT_1_21_11, ProtocolVersion.MINECRAFT_1_21_11);
     this.createRegistrySyncModern(configPackets, ProtocolVersion.MINECRAFT_26_1, ProtocolVersion.MINECRAFT_26_2);
-    this.createRegistrySyncModern(configPackets, ProtocolVersion.MINECRAFT_26_3, ProtocolVersion.MAXIMUM_VERSION);
+    this.createRegistrySyncModern(configPackets, ProtocolVersion.MINECRAFT_26_3, ProtocolVersion.MINECRAFT_26_3);
+    this.createRegistrySyncModern(configPackets, ProtocolVersion.MINECRAFT_26_4, ProtocolVersion.MAXIMUM_VERSION);
     if (this.shouldUpdateTags) {
       configPackets.prepare(this::createTagsUpdate, ProtocolVersion.MINECRAFT_1_20_2);
     } else {
-      // 26.1+ requires tags to persist.
+      // 26.1+ require tags to persist.
       configPackets.prepare(this::createTagsUpdate, ProtocolVersion.MINECRAFT_26_1);
     }
     configPackets.prepare(FinishedUpdatePacket.INSTANCE, ProtocolVersion.MINECRAFT_1_20_2);
@@ -1303,7 +1307,8 @@ public class LimboImpl implements Limbo {
             Map<String, CompoundBinaryTag> songs = new HashMap<>();
             for (String songName : List.of("11", "13", "5", "blocks", "cat", "chirp", "creator",
                 "creator_music_box", "far", "lava_chicken", "mall", "mellohi", "otherside",
-                "pigstep", "precipice", "relic", "stal", "strad", "tears", "wait", "ward", "bounce")) {
+                "pigstep", "precipice", "relic", "stal", "strad", "tears", "wait", "ward", "bounce",
+                "flurry")) {
               songs.put(songName, song);
             }
             registryContainer.put("minecraft:jukebox_song", this.createRegistry("minecraft:jukebox_song", songs));
@@ -1355,6 +1360,19 @@ public class LimboImpl implements Limbo {
               transformers.put(potName, transformer);
             }
             registryContainer.put("block_transformer", this.createRegistry("block_transformer", transformers));
+          }
+
+          if (version.noLessThan(ProtocolVersion.MINECRAFT_26_4)) {
+            Map<String, BinaryTag> dispense = new HashMap<>();
+            for (String potName : List.of("armor_stand", "boat", "bone_meal", "brush", "carved_pumpkin", "chest",
+                "default", "default_projectile", "dropper", "empty_bucket", "equipment", "filled_bucket", "fire_charge",
+                "firework_rocket", "flint_and_steel", "glass_bottle", "glowstone", "honeycomb", "minecart", "potion",
+                "shears", "shulker_box", "spawn_egg", "thrown_potion", "tnt", "wind_charge", "wither_skeleton_skull")) {
+              dispense.put(potName, ListBinaryTag.from(List.of(CompoundBinaryTag.builder()
+                  .putString("type", "drop_item")
+                  .build())));
+            }
+            registryContainer.put("dispense_behavior", this.createRegistry("dispense_behavior", dispense));
           }
         } else {
           CompoundBinaryTag.Builder wolfVariant = CompoundBinaryTag.builder()

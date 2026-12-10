@@ -17,6 +17,7 @@
 
 package net.elytrium.limboapi.injection.login.confirmation;
 
+import com.velocitypowered.api.network.ProtocolVersion;
 import com.velocitypowered.proxy.connection.MinecraftConnection;
 import com.velocitypowered.proxy.connection.MinecraftSessionHandler;
 import com.velocitypowered.proxy.connection.client.ConnectedPlayer;
@@ -46,6 +47,7 @@ public class LoginConfirmHandler implements MinecraftSessionHandler {
   private final CompletableFuture<Object> confirmation = new CompletableFuture<>();
   private final List<MinecraftPacket> queuedPackets = new ArrayList<>();
   private final MinecraftConnection connection;
+  private int pendingCompressionThreshold = -1;
   private ConnectedPlayer player;
 
   public LoginConfirmHandler(LimboAPI plugin, MinecraftConnection connection) {
@@ -55,6 +57,10 @@ public class LoginConfirmHandler implements MinecraftSessionHandler {
 
   public void setPlayer(ConnectedPlayer player) {
     this.player = player;
+  }
+
+  public void setPendingCompressionThreshold(int pendingCompressionThreshold) {
+    this.pendingCompressionThreshold = pendingCompressionThreshold;
   }
 
   public boolean isDone() {
@@ -93,6 +99,12 @@ public class LoginConfirmHandler implements MinecraftSessionHandler {
 
   @Override
   public boolean handle(LoginAcknowledgedPacket packet) {
+    if (this.connection.getProtocolVersion().compareTo(ProtocolVersion.MINECRAFT_26_4) >= 0
+        && this.pendingCompressionThreshold >= 0) {
+      this.plugin.applyCompression(this.connection.getChannel().pipeline(), this.pendingCompressionThreshold);
+      this.plugin.notifyCompression(this.connection.getChannel().pipeline(), true);
+    }
+
     this.plugin.setState(this.connection, StateRegistry.CONFIG);
     this.confirmation.complete(this);
     return true;

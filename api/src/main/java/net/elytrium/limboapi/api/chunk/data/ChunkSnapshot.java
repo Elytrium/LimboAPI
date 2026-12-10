@@ -28,5 +28,7 @@ public interface ChunkSnapshot {
 
   VirtualBiome[] getBiomes();
 
+  VirtualBiome[] getBiomeSection(int sectionIndex);
+
   List<VirtualBlockEntity.Entry> getBlockEntityEntries();
 }

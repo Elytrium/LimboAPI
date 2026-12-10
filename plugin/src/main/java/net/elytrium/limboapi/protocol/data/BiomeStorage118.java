@@ -34,6 +34,7 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 public class BiomeStorage118 {
 
   private final ProtocolVersion version;
+  private final int size;
 
   private List<VirtualBiome> palette = new ArrayList<>();
   private Map<Integer, VirtualBiome> rawToBiome = new HashMap<>();
@@ -41,35 +42,42 @@ public class BiomeStorage118 {
 
   public BiomeStorage118(ProtocolVersion version) {
     this.version = version;
+    this.size = size(version);
 
     for (Biome biome : Biome.values()) {
       this.palette.add(biome);
       this.rawToBiome.put(biome.getID(), biome);
     }
 
-    this.storage = new BitStorage116(3, SimpleChunk.MAX_BIOMES_PER_SECTION);
+    this.storage = new BitStorage116(3, this.size);
   }
 
   private BiomeStorage118(ProtocolVersion version, List<VirtualBiome> palette, Map<Integer, VirtualBiome> rawToBiome, CompactStorage storage) {
     this.version = version;
+    this.size = size(version);
     this.palette = palette;
     this.rawToBiome = rawToBiome;
     this.storage = storage;
   }
 
+  private static int size(ProtocolVersion version) {
+    return version.noLessThan(ProtocolVersion.MINECRAFT_26_4)
+        ? SimpleChunk.MAX_BIOMES_PER_SECTION
+        : SimpleChunk.LEGACY_BIOMES_PER_SECTION;
+  }
+
   public void set(int posX, int posY, int posZ, @NonNull VirtualBiome biome) {
     int id = this.getIndex(biome);
-    this.storage.set(index(posX, posY, posZ), id);
+    this.storage.set(this.index(posX, posY, posZ), id);
   }
 
   public void set(int index, @NonNull VirtualBiome biome) {
-    int id = this.getIndex(biome);
-    this.storage.set(index, id);
+    this.storage.set(index, this.getIndex(biome));
   }
 
   @NonNull
   public VirtualBiome get(int posX, int posY, int posZ) {
-    return this.get(index(posX, posY, posZ));
+    return this.get(this.index(posX, posY, posZ));
   }
 
   private VirtualBiome get(int index) {
@@ -132,8 +140,8 @@ public class BiomeStorage118 {
 
   private void resize(int newSize) {
     newSize = StorageUtils.fixBitsPerEntry(this.version, newSize);
-    CompactStorage newStorage = new BitStorage116(newSize, SimpleChunk.MAX_BIOMES_PER_SECTION);
-    for (int i = 0; i < SimpleChunk.MAX_BIOMES_PER_SECTION; ++i) {
+    CompactStorage newStorage = new BitStorage116(newSize, this.size);
+    for (int i = 0; i < this.size; ++i) {
       newStorage.set(i, newSize > 8 ? this.palette.get(this.storage.get(i)).getID() : this.storage.get(i));
     }
 
@@ -150,7 +158,11 @@ public class BiomeStorage118 {
         + "}";
   }
 
-  private static int index(int posX, int posY, int posZ) {
-    return posY << 4 | posZ << 2 | posX;
+  private int index(int posX, int posY, int posZ) {
+    if (this.size == SimpleChunk.MAX_BIOMES_PER_SECTION) {
+      return (posY & 15) << 8 | (posZ & 15) << 4 | (posX & 15);
+    } else {
+      return (posY >> 2 & 3) << 4 | (posZ >> 2 & 3) << 2 | (posX >> 2 & 3);
+    }
   }
 }

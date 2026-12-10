@@ -50,6 +50,7 @@ public class Settings extends YamlConfig {
 
     public int MAX_CHAT_MESSAGE_LENGTH = 256;
     public int MAX_BRAND_NAME_LENGTH = 64;
+    public int MAX_MODLIST_LENGTH = 8192; // TODO: may cause issues in the future™
     public int MAX_UNKNOWN_PACKET_LENGTH = 2048;
     public int MAX_SINGLE_GENERIC_PACKET_LENGTH = 4096;
     public int MAX_MULTI_GENERIC_PACKET_LENGTH = 131072;
@@ -88,7 +89,7 @@ public class Settings extends YamlConfig {
         "1_13, 1_13_1, 1_13_2, 1_14, 1_14_1, 1_14_2, 1_14_3, 1_14_4, 1_15, 1_15_1, 1_15_2,",
         "1_16, 1_16_1, 1_16_2, 1_16_3, 1_16_4, 1_17, 1_17_1, 1_18, 1_18_2, 1_19, 1_19_1, 1_19_3,",
         "1_20, 1_20_2, 1_20_3, 1_20_5, 1_21, 1_21_2, 1_21_4, 1_21_5, 1_21_6, 1_21_7, 1_21_9, 1_21_11,",
-        "26_1, 26_2, 26_3, LATEST"
+        "26_1, 26_2, 26_3, 26_4, LATEST"
     })
     public String PREPARE_MIN_VERSION = "1_7_2";
     public String PREPARE_MAX_VERSION = "LATEST";

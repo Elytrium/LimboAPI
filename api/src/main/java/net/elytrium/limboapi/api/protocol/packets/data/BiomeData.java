@@ -21,9 +21,11 @@ public class BiomeData {
   private final byte[] pre115Biomes = new byte[256];
 
   public BiomeData(ChunkSnapshot chunk) {
-    VirtualBiome[] biomes = chunk.getBiomes();
-    for (int i = 0; i < biomes.length; ++i) {
-      this.post115Biomes[i] = biomes[i].getID();
+    for (int i = 0; i < this.post115Biomes.length; ++i) {
+      int posX = (i & 3) << 2;
+      int posY = (i >> 4 & 63) << 2;
+      int posZ = (i >> 2 & 3) << 2;
+      this.post115Biomes[i] = getBiome(chunk, posX, posY, posZ).getID();
     }
 
     // Down sample 4x4x4 3D biomes to 2D XZ.
@@ -32,7 +34,7 @@ public class BiomeData {
       for (int posZ = 0; posZ < 16; posZ += 4) {
         samples.clear();
         for (int posY = 0; posY < 256; posY += 16) {
-          VirtualBiome biome = biomes[/*SimpleChunk.getBiomeIndex(posX, posY, posZ)*/(posY >> 2 & 63) << 4 | (posZ >> 2 & 3) << 2 | posX >> 2 & 3];
+          VirtualBiome biome = getBiome(chunk, posX, posY, posZ);
           samples.put(biome.getID(), samples.getOrDefault(biome.getID(), 0) + 1);
         }
         int id = samples.entrySet()
@@ -47,6 +49,10 @@ public class BiomeData {
         }
       }
     }
+  }
+
+  private static VirtualBiome getBiome(ChunkSnapshot chunk, int posX, int posY, int posZ) {
+    return chunk.getBiomeSection(posY >> 4 & 15)[(posY & 15) << 8 | (posZ & 15) << 4 | (posX & 15)];
   }
 
   public int[] getPost115Biomes() {

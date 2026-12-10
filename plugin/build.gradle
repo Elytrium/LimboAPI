@@ -151,7 +151,8 @@ enum MinecraftVersion {
   MINECRAFT_1_21_11,
   MINECRAFT_26_1,
   MINECRAFT_26_2,
-  MINECRAFT_26_3
+  MINECRAFT_26_3,
+  MINECRAFT_26_4
 
   public static final List<MinecraftVersion> WORLD_VERSIONS = List.of(
     MINECRAFT_1_13,
@@ -177,6 +178,7 @@ enum MinecraftVersion {
     MINECRAFT_26_1,
     MINECRAFT_26_2,
     MINECRAFT_26_3,
+    MINECRAFT_26_4,
   )
 
   public static final MinecraftVersion MINIMUM_VERSION = MINECRAFT_1_7_2

@@ -1,10 +1,15 @@
 {
   "tag_types": {
     "blocks": "minecraft:block",
+    "block": "minecraft:block",
     "entity_types": "minecraft:entity_type",
+    "entity_type": "minecraft:entity_type",
     "fluids": "minecraft:fluid",
+    "fluid": "minecraft:fluid",
     "game_events": "minecraft:game_event",
+    "game_event": "minecraft:game_event",
     "items": "minecraft:item",
+    "item": "minecraft:item",
     "damage_type": "minecraft:damage_type",
     "banner_pattern": "minecraft:banner_pattern"
   },

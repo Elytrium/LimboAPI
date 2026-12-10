@@ -72,11 +72,10 @@ public class ChunkDataPacket implements MinecraftPacket {
         mask |= 1 << i;
         LightSection light = this.chunk.getLight()[i];
         NetworkSection section = new NetworkSection(
-            i,
             this.chunk.getSections()[i],
             light.getBlockLight(),
             hasLegacySkyLight ? light.getSkyLight() : null,
-            this.chunk.getBiomes()
+            this.chunk.getBiomeSection(i)
         );
         this.sections[i] = section;
       }

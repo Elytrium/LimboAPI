@@ -18,7 +18,6 @@
 package net.elytrium.limboapi.server.world;
 
 import com.google.gson.Gson;
-import com.google.gson.internal.LinkedTreeMap;
 import com.velocitypowered.api.network.ProtocolVersion;
 import io.netty.util.collection.ShortObjectHashMap;
 import io.netty.util.collection.ShortObjectMap;
@@ -28,6 +27,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -53,22 +53,22 @@ public class SimpleBlock implements VirtualBlock {
 
   @SuppressWarnings("unchecked")
   public static void init() {
-    LinkedTreeMap<String, String> blocks = GSON.fromJson(
+    LinkedHashMap<String, String> blocks = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/blocks.json")),
             StandardCharsets.UTF_8
         ),
-        LinkedTreeMap.class
+        LinkedHashMap.class
     );
 
     blocks.forEach((modernId, protocolId) -> MODERN_BLOCK_STRING_MAP.put(modernId, parseNumericId(protocolId)));
 
-    LinkedTreeMap<String, LinkedTreeMap<String, String>> blockVersionMapping = GSON.fromJson(
+    LinkedHashMap<String, LinkedHashMap<String, String>> blockVersionMapping = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/blocks_mapping.json")),
             StandardCharsets.UTF_8
         ),
-        LinkedTreeMap.class
+        LinkedHashMap.class
     );
 
     blockVersionMapping.forEach((protocolId, versionMap) -> {
@@ -77,9 +77,9 @@ public class SimpleBlock implements VirtualBlock {
       LEGACY_BLOCK_IDS_MAP.put(parseNumericId(protocolId), deserializedVersionMap);
     });
 
-    LinkedTreeMap<String, String> blockStates = GSON.fromJson(
+    LinkedHashMap<String, String> blockStates = GSON.fromJson(
         new InputStreamReader(Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/blockstates.json")), StandardCharsets.UTF_8),
-        LinkedTreeMap.class
+        LinkedHashMap.class
     );
     blockStates.forEach((key, value) -> {
       MODERN_BLOCK_STATE_PROTOCOL_ID_MAP.put(parseNumericId(value), key);
@@ -97,43 +97,43 @@ public class SimpleBlock implements VirtualBlock {
       }
     });
 
-    LinkedTreeMap<String, String> legacyBlocks = GSON.fromJson(
+    LinkedHashMap<String, String> legacyBlocks = GSON.fromJson(
         new InputStreamReader(Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/legacyblocks.json")), StandardCharsets.UTF_8),
-        LinkedTreeMap.class
+        LinkedHashMap.class
     );
     legacyBlocks.forEach((legacyBlockID, modernID)
         -> LEGACY_BLOCK_STATE_IDS_MAP.put(parseNumericId(legacyBlockID), solid(parseNumericId(modernID))));
 
     LEGACY_BLOCK_STATE_IDS_MAP.put((short) 0, AIR);
 
-    LinkedTreeMap<String, LinkedTreeMap<String, String>> modernMap = GSON.fromJson(
+    LinkedHashMap<String, LinkedHashMap<String, String>> modernMap = GSON.fromJson(
         new InputStreamReader(Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/blockstates_mapping.json")), StandardCharsets.UTF_8),
-        LinkedTreeMap.class
+        LinkedHashMap.class
     );
 
     modernMap.forEach((modernID, versionMap) -> {
       Short id = null;
       for (ProtocolVersion version : ProtocolVersion.SUPPORTED_VERSIONS) {
-        id = parseNumericId(versionMap.getOrDefault(version.toString(), String.valueOf(id)));
+        id = parseNumericId(versionMap.getOrDefault(version.toString(), id == null ? "null" : String.valueOf(id & 0xFFFF)));
         SimpleBlock.MODERN_BLOCK_STATE_IDS_MAP.computeIfAbsent(version, k -> new ShortObjectHashMap<>()).put(parseNumericId(modernID), id);
       }
     });
 
-    LinkedTreeMap<String, LinkedTreeMap<String, String>> properties = GSON.fromJson(
+    LinkedHashMap<String, LinkedHashMap<String, String>> properties = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/defaultblockproperties.json")),
             StandardCharsets.UTF_8
         ),
-        LinkedTreeMap.class
+        LinkedHashMap.class
     );
     properties.forEach((key, value) -> DEFAULT_PROPERTIES_MAP.put(key, new HashMap<>(value)));
 
-    LinkedTreeMap<String, String> modernIdRemap = GSON.fromJson(
+    LinkedHashMap<String, String> modernIdRemap = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/modern_block_id_remap.json")),
             StandardCharsets.UTF_8
         ),
-        LinkedTreeMap.class
+        LinkedHashMap.class
     );
     MODERN_ID_REMAP.putAll(modernIdRemap);
   }
@@ -268,7 +268,7 @@ public class SimpleBlock implements VirtualBlock {
     int identifier = Integer.parseInt(id);
     short sixteenBits = (short) identifier;
     if ((sixteenBits & 0xFFFF) != identifier) {
-      throw new IllegalStateException("id overflow: " + identifier);
+      throw new IllegalStateException("id overflow: " + id);
     }
     return sixteenBits;
   }

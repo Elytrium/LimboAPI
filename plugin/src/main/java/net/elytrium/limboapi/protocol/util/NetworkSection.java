@@ -39,13 +39,11 @@ public class NetworkSection {
   private final NibbleArray3D skyLight;
   private final BlockSection section;
   private final VirtualBiome[] biomes;
-  private final int index;
 
   private int blockCount = -1;
   private int fluidCount = -1;
 
-  public NetworkSection(int index, BlockSection section, NibbleArray3D blockLight, NibbleArray3D skyLight, VirtualBiome[] biomes) {
-    this.index = index;
+  public NetworkSection(BlockSection section, NibbleArray3D blockLight, NibbleArray3D skyLight, VirtualBiome[] biomes) {
     this.section = section;
     this.blockLight = blockLight;
     this.skyLight = skyLight;
@@ -148,9 +146,18 @@ public class NetworkSection {
     if (storage == null) {
       synchronized (this.biomeStorages) {
         storage = new BiomeStorage118(version);
-        int offset = this.index * SimpleChunk.MAX_BIOMES_PER_SECTION;
-        for (int biomeIndex = 0, biomeArrayIndex = offset; biomeIndex < SimpleChunk.MAX_BIOMES_PER_SECTION; ++biomeIndex, ++biomeArrayIndex) {
-          storage.set(biomeIndex, this.biomes[biomeArrayIndex]);
+        if (version.noLessThan(ProtocolVersion.MINECRAFT_26_4)) {
+          for (int biomeIndex = 0; biomeIndex < SimpleChunk.MAX_BIOMES_PER_SECTION; ++biomeIndex) {
+            storage.set(biomeIndex, this.biomes[biomeIndex]);
+          }
+        } else {
+          // sample down to 4x4x4
+          for (int biomeIndex = 0; biomeIndex < SimpleChunk.LEGACY_BIOMES_PER_SECTION; ++biomeIndex) {
+            int posX = (biomeIndex & 3) << 2;
+            int posY = (biomeIndex >> 4 & 3) << 2;
+            int posZ = (biomeIndex >> 2 & 3) << 2;
+            storage.set(biomeIndex, this.biomes[posY << 8 | posZ << 4 | posX]);
+          }
         }
 
         this.biomeStorages.put(version, storage);

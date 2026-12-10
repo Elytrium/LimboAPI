@@ -36,14 +36,16 @@ import org.checkerframework.common.value.qual.IntRange;
 public class SimpleChunk implements VirtualChunk {
 
   public static final int MAX_BLOCKS_PER_SECTION = 16 * 16 * 16;
-  public static final int MAX_BIOMES_PER_SECTION = 4 * 4 * 4;
+  public static final int MAX_BIOMES_PER_SECTION = 16 * 16 * 16;
+  public static final int LEGACY_BIOMES_PER_SECTION = 4 * 4 * 4;
 
   private final int posX;
   private final int posZ;
+  private final VirtualBiome defaultBiome;
 
   private final SimpleSection[] sections = new SimpleSection[16];
   private final LightSection[] light = new LightSection[18];
-  private final VirtualBiome[] biomes = new VirtualBiome[1024];
+  private final VirtualBiome[][] biomes = new VirtualBiome[16][];
   private final List<VirtualBlockEntity.Entry> blockEntityEntries = new ArrayList<>();
 
   public SimpleChunk(int posX, int posZ) {
@@ -53,12 +55,11 @@ public class SimpleChunk implements VirtualChunk {
   public SimpleChunk(int posX, int posZ, VirtualBiome defaultBiome) {
     this.posX = posX;
     this.posZ = posZ;
+    this.defaultBiome = defaultBiome;
 
     for (int i = 0; i < this.light.length; ++i) {
       this.light[i] = new SimpleLightSection();
     }
-
-    Arrays.fill(this.biomes, defaultBiome);
   }
 
   @Override
@@ -105,20 +106,33 @@ public class SimpleChunk implements VirtualChunk {
 
   @Override
   public void setBiome2D(int posX, int posZ, @NonNull VirtualBiome biome) {
-    for (int posY = 0; posY < 256; posY += 4) {
+    for (int posY = 0; posY < 256; ++posY) {
       this.setBiome3D(posX, posY, posZ, biome);
     }
   }
 
   @Override
   public void setBiome3D(int posX, int posY, int posZ, @NonNull VirtualBiome biome) {
-    this.biomes[getBiomeIndex(posX, posY, posZ)] = biome;
+    int sectionIndex = posY >> 4 & 15;
+    VirtualBiome[] section = this.biomes[sectionIndex];
+    if (section == null) {
+      if (biome == this.defaultBiome) {
+        return;
+      }
+
+      section = new VirtualBiome[MAX_BIOMES_PER_SECTION];
+      Arrays.fill(section, this.defaultBiome);
+      this.biomes[sectionIndex] = section;
+    }
+
+    section[getBiomeIndex(posX, posY, posZ)] = biome;
   }
 
   @NonNull
   @Override
   public VirtualBiome getBiome(int posX, int posY, int posZ) {
-    return this.biomes[getBiomeIndex(posX, posY, posZ)];
+    VirtualBiome[] section = this.biomes[posY >> 4 & 15];
+    return section == null ? this.defaultBiome : section[getBiomeIndex(posX, posY, posZ)];
   }
 
   @Override
@@ -195,11 +209,11 @@ public class SimpleChunk implements VirtualChunk {
     }
 
     return new SimpleChunkSnapshot(this.posX, this.posZ, full, sectionsSnapshot, lightSnapshot,
-        Arrays.copyOf(this.biomes, this.biomes.length), List.copyOf(this.blockEntityEntries));
+        this.biomes, this.defaultBiome, List.copyOf(this.blockEntityEntries));
   }
 
   private static int getBiomeIndex(int posX, int posY, int posZ) {
-    return (posY >> 2 & 63) << 4 | (posZ >> 2 & 3) << 2 | posX >> 2 & 3;
+    return (posY & 15) << 8 | (posZ & 15) << 4 | (posX & 15);
   }
 
   private static int getSectionIndex(int posY) {

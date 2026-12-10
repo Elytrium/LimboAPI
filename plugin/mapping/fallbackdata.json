@@ -1,4 +1,20 @@
 {
+  "MINECRAFT_26_3": {
+    "minecraft:ice_crystal": "minecraft:amethyst_cluster",
+    "minecraft:icicle": "minecraft:pointed_dripstone",
+    "minecraft:jukebox": "minecraft:jukebox",
+    "minecraft:brittle_ice": "minecraft:frosted_ice",
+    "minecraft:packed_ice_bricks": "minecraft:packed_ice",
+    "minecraft:chiseled_packed_ice": "minecraft:packed_ice",
+    "minecraft:snow_bricks": "minecraft:snow_block",
+    "minecraft:calcite_pillar": "minecraft:quartz_pillar",
+    "minecraft:polished_calcite_wall": "minecraft:diorite_wall",
+    "minecraft:polished_calcite_bricks": "minecraft:quartz_bricks",
+    "minecraft:polished_calcite_brick_slab": "minecraft:quartz_slab",
+    "minecraft:polished_calcite_brick_stairs": "minecraft:quartz_stairs",
+    "minecraft:polished_calcite_brick_wall": "minecraft:diorite_wall",
+    "minecraft:chiseled_soulshale": "minecraft:chiseled_polished_blackstone"
+  },
   "MINECRAFT_26_2": {
     "minecraft:black_concrete_slab": "minecraft:blackstone_slab",
     "minecraft:black_concrete_stairs": "minecraft:blackstone_stairs",

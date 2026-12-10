@@ -17,6 +17,7 @@
 
 package net.elytrium.limboapi.server.world.chunk;
 
+import java.util.Arrays;
 import java.util.List;
 import net.elytrium.limboapi.api.chunk.VirtualBiome;
 import net.elytrium.limboapi.api.chunk.VirtualBlock;
@@ -32,17 +33,27 @@ public class SimpleChunkSnapshot implements ChunkSnapshot {
   private final boolean fullChunk;
   private final SimpleSection[] sections;
   private final LightSection[] light;
-  private final VirtualBiome[] biomes;
+  private final VirtualBiome[][] biomes;
+  private final VirtualBiome defaultBiome;
   private final List<VirtualBlockEntity.Entry> blockEntityEntries;
 
+  private VirtualBiome[] defaultSection;
+  private VirtualBiome[] flatBiomes;
+
   public SimpleChunkSnapshot(int posX, int posZ, boolean fullChunk, SimpleSection[] sections, LightSection[] light,
-                             VirtualBiome[] biomes, List<VirtualBlockEntity.Entry> blockEntityEntries) {
+                             VirtualBiome[][] biomes, VirtualBiome defaultBiome, List<VirtualBlockEntity.Entry> blockEntityEntries) {
     this.posX = posX;
     this.posZ = posZ;
     this.fullChunk = fullChunk;
     this.sections = sections;
     this.light = light;
-    this.biomes = biomes;
+    this.biomes = new VirtualBiome[biomes.length][];
+    for (int i = 0; i < biomes.length; ++i) {
+      if (biomes[i] != null) {
+        this.biomes[i] = Arrays.copyOf(biomes[i], biomes[i].length);
+      }
+    }
+    this.defaultBiome = defaultBiome;
     this.blockEntityEntries = blockEntityEntries;
   }
 
@@ -79,7 +90,33 @@ public class SimpleChunkSnapshot implements ChunkSnapshot {
 
   @Override
   public VirtualBiome[] getBiomes() {
-    return this.biomes;
+    if (this.flatBiomes == null) {
+      int size = SimpleChunk.MAX_BIOMES_PER_SECTION;
+      VirtualBiome[] flat = new VirtualBiome[this.biomes.length * size];
+      for (int i = 0; i < this.biomes.length; ++i) {
+        System.arraycopy(this.getBiomeSection(i), 0, flat, i * size, size);
+      }
+
+      this.flatBiomes = flat;
+    }
+
+    return this.flatBiomes;
+  }
+
+  @Override
+  public VirtualBiome[] getBiomeSection(int sectionIndex) {
+    VirtualBiome[] section = this.biomes[sectionIndex];
+    if (section != null) {
+      return section;
+    }
+
+    if (this.defaultSection == null) {
+      VirtualBiome[] defaultSection = new VirtualBiome[SimpleChunk.MAX_BIOMES_PER_SECTION];
+      Arrays.fill(defaultSection, this.defaultBiome);
+      this.defaultSection = defaultSection;
+    }
+
+    return this.defaultSection;
   }
 
   @Override
