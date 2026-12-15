@@ -37,10 +37,10 @@ public enum BlockEntityVersion {
   MINECRAFT_26_2(ProtocolVersion.MINECRAFT_26_2),
   MINECRAFT_26_3(ProtocolVersion.MINECRAFT_26_3),
   MINECRAFT_26_4(ProtocolVersion.MINECRAFT_26_4),
-  MINECRAFT_26_4_1(EnumSet.range(ProtocolVersion.MINECRAFT_26_4_1, ProtocolVersion.MAXIMUM_VERSION));
+  MINECRAFT_26_4_1(ProtocolVersion.MINECRAFT_26_4_1);
 
   private static final EnumMap<ProtocolVersion, BlockEntityVersion> MC_VERSION_TO_ITEM_VERSIONS = new EnumMap<>(ProtocolVersion.class);
-  private static final Map<String, BlockEntityVersion> KEY_LOOKUP = Map.copyOf(EnumUniverse.createProtocolLookup(values()));
+  private static final Map<String, BlockEntityVersion> KEY_LOOKUP = Map.copyOf(EnumUniverse.createProtocolLookup(values(), version -> version.versions));
 
   private final Set<ProtocolVersion> versions;
 
@@ -69,7 +69,12 @@ public enum BlockEntityVersion {
   }
 
   public static BlockEntityVersion parse(String from) {
-    return KEY_LOOKUP.getOrDefault(from, LEGACY);
+    BlockEntityVersion version = KEY_LOOKUP.get(from);
+    if (version == null) {
+      throw new IllegalStateException("no block entity version found for " + from);
+    }
+
+    return version;
   }
 
   public static BlockEntityVersion from(ProtocolVersion protocolVersion) {
