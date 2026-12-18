@@ -27,7 +27,6 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -53,22 +52,22 @@ public class SimpleBlock implements VirtualBlock {
 
   @SuppressWarnings("unchecked")
   public static void init() {
-    LinkedHashMap<String, String> blocks = GSON.fromJson(
+    Map<String, String> blocks = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/blocks.json")),
             StandardCharsets.UTF_8
         ),
-        LinkedHashMap.class
+        Map.class
     );
 
     blocks.forEach((modernId, protocolId) -> MODERN_BLOCK_STRING_MAP.put(modernId, parseNumericId(protocolId)));
 
-    LinkedHashMap<String, LinkedHashMap<String, String>> blockVersionMapping = GSON.fromJson(
+    Map<String, Map<String, String>> blockVersionMapping = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/blocks_mapping.json")),
             StandardCharsets.UTF_8
         ),
-        LinkedHashMap.class
+        Map.class
     );
 
     blockVersionMapping.forEach((protocolId, versionMap) -> {
@@ -77,9 +76,9 @@ public class SimpleBlock implements VirtualBlock {
       LEGACY_BLOCK_IDS_MAP.put(parseNumericId(protocolId), deserializedVersionMap);
     });
 
-    LinkedHashMap<String, String> blockStates = GSON.fromJson(
+    Map<String, String> blockStates = GSON.fromJson(
         new InputStreamReader(Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/blockstates.json")), StandardCharsets.UTF_8),
-        LinkedHashMap.class
+        Map.class
     );
     blockStates.forEach((key, value) -> {
       MODERN_BLOCK_STATE_PROTOCOL_ID_MAP.put(parseNumericId(value), key);
@@ -97,18 +96,18 @@ public class SimpleBlock implements VirtualBlock {
       }
     });
 
-    LinkedHashMap<String, String> legacyBlocks = GSON.fromJson(
+    Map<String, String> legacyBlocks = GSON.fromJson(
         new InputStreamReader(Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/legacyblocks.json")), StandardCharsets.UTF_8),
-        LinkedHashMap.class
+        Map.class
     );
     legacyBlocks.forEach((legacyBlockID, modernID)
         -> LEGACY_BLOCK_STATE_IDS_MAP.put(parseNumericId(legacyBlockID), solid(parseNumericId(modernID))));
 
     LEGACY_BLOCK_STATE_IDS_MAP.put((short) 0, AIR);
 
-    LinkedHashMap<String, LinkedHashMap<String, String>> modernMap = GSON.fromJson(
+    Map<String, Map<String, String>> modernMap = GSON.fromJson(
         new InputStreamReader(Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/blockstates_mapping.json")), StandardCharsets.UTF_8),
-        LinkedHashMap.class
+        Map.class
     );
 
     modernMap.forEach((modernID, versionMap) -> {
@@ -119,21 +118,21 @@ public class SimpleBlock implements VirtualBlock {
       }
     });
 
-    LinkedHashMap<String, LinkedHashMap<String, String>> properties = GSON.fromJson(
+    Map<String, Map<String, String>> properties = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/defaultblockproperties.json")),
             StandardCharsets.UTF_8
         ),
-        LinkedHashMap.class
+        Map.class
     );
     properties.forEach((key, value) -> DEFAULT_PROPERTIES_MAP.put(key, new HashMap<>(value)));
 
-    LinkedHashMap<String, String> modernIdRemap = GSON.fromJson(
+    Map<String, String> modernIdRemap = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/modern_block_id_remap.json")),
             StandardCharsets.UTF_8
         ),
-        LinkedHashMap.class
+        Map.class
     );
     MODERN_ID_REMAP.putAll(modernIdRemap);
   }

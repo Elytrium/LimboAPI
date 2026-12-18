@@ -25,7 +25,6 @@ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import net.elytrium.limboapi.LimboAPI;
@@ -50,20 +49,20 @@ public class SimpleItemComponentManager {
   private static final Map<ProtocolVersion, Object2IntMap<String>> ID = new HashMap<>();
 
   static {
-    LinkedHashMap<String, LinkedHashMap<String, String>> mapping = GSON.fromJson(
+    Map<String, Map<String, String>> mapping = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/data_component_types_mapping.json")),
             StandardCharsets.UTF_8
         ),
-        LinkedHashMap.class
+        Map.class
     );
 
-    LinkedHashMap<String, String> components = GSON.fromJson(
+    Map<String, String> components = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/data_component_types.json")),
             StandardCharsets.UTF_8
         ),
-        LinkedHashMap.class
+        Map.class
     );
 
     Map<String, ProtocolVersion> cache = new HashMap<>();

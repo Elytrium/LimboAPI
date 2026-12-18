@@ -23,7 +23,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import net.elytrium.limboapi.LimboAPI;
@@ -76,32 +75,32 @@ public class SimpleItem implements VirtualItem {
 
   @SuppressWarnings("unchecked")
   public static void init() {
-    LinkedHashMap<String, LinkedHashMap<String, String>> itemsMapping = GSON.fromJson(
+    Map<String, Map<String, String>> itemsMapping = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/items_mapping.json")), StandardCharsets.UTF_8
         ),
-        LinkedHashMap.class
+        Map.class
     );
 
-    LinkedHashMap<String, String> modernItems = GSON.fromJson(
+    Map<String, String> modernItems = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/items.json")), StandardCharsets.UTF_8
         ),
-        LinkedHashMap.class
+        Map.class
     );
 
-    LinkedHashMap<String, String> legacyItems = GSON.fromJson(
+    Map<String, String> legacyItems = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/legacyitems.json")), StandardCharsets.UTF_8
         ),
-        LinkedHashMap.class
+        Map.class
     );
 
-    LinkedHashMap<String, String> modernIdRemap = GSON.fromJson(
+    Map<String, String> modernIdRemap = GSON.fromJson(
         new InputStreamReader(
             Objects.requireNonNull(LimboAPI.class.getResourceAsStream("/mapping/modern_item_id_remap.json")), StandardCharsets.UTF_8
         ),
-        LinkedHashMap.class
+        Map.class
     );
 
     modernItems.forEach((modernId, modernProtocolId) -> {
