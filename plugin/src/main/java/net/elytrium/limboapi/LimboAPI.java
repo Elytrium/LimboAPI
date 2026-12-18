@@ -131,7 +131,7 @@ import org.slf4j.Logger;
 )
 public class LimboAPI implements LimboFactory {
 
-  private static final int SUPPORTED_MAXIMUM_PROTOCOL_VERSION_NUMBER = 778;
+  private static final int SUPPORTED_MAXIMUM_PROTOCOL_VERSION_NUMBER = 779;
 
   @MonotonicNonNull
   private static Logger LOGGER;
