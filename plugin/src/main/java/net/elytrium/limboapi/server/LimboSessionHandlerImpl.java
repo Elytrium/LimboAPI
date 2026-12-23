@@ -166,10 +166,16 @@ public class LimboSessionHandlerImpl implements MinecraftSessionHandler {
         this.keepAliveKey = ThreadLocalRandom.current().nextInt();
         KeepAlivePacket keepAlive = new KeepAlivePacket();
         keepAlive.setRandomId(this.keepAliveKey);
-        connection.write(keepAlive);
         this.keepAlivePending = true;
         this.keepAlivesSkipped = 0;
-        this.keepAliveSentTime = System.currentTimeMillis();
+        this.playTransition.thenRun(() -> {
+          this.keepAliveSentTime = System.currentTimeMillis();
+          if (this.keepAliveTask.isCancelled()) {
+            this.keepAlivePending = false;
+          } else {
+            connection.write(keepAlive);
+          }
+        });
       }
     }, 250, serverReadTimeout, TimeUnit.MILLISECONDS);
   }
