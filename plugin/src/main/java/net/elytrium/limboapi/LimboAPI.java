@@ -435,13 +435,14 @@ public class LimboAPI implements LimboFactory {
     return this.loginUncompressedPreparedPacketFactory.encodeSingle(packet, version, alloc);
   }
 
-  public void inject3rdParty(Player player, MinecraftConnection connection, ChannelPipeline pipeline) {
+  public void inject3rdParty(MinecraftConnection connection, ChannelPipeline pipeline) {
+    boolean encrypted = pipeline.get(Connections.CIPHER_ENCODER) != null;
     StateRegistry state = connection.getState();
     if (connection.getProtocolVersion().compareTo(ProtocolVersion.MINECRAFT_1_20_2) < 0
         || (state != StateRegistry.CONFIG && state != StateRegistry.LOGIN)) {
-      this.preparedPacketFactory.inject(player, connection, pipeline);
+      this.preparedPacketFactory.inject(encrypted, connection, pipeline);
     } else {
-      this.configPreparedPacketFactory.inject(player, connection, pipeline);
+      this.configPreparedPacketFactory.inject(encrypted, connection, pipeline);
     }
   }
 

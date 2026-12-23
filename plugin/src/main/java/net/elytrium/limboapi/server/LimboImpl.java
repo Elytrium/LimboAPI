@@ -528,7 +528,7 @@ public class LimboImpl implements Limbo {
             pipeline.remove(Connections.FRAME_ENCODER);
           }
 
-          this.plugin.inject3rdParty(player, connection, pipeline);
+          this.plugin.inject3rdParty(connection, pipeline);
           if (compressionEnabled) {
             pipeline.fireUserEventTriggered(VelocityConnectionEvent.COMPRESSION_ENABLED);
           } else {

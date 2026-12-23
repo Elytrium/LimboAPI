@@ -209,7 +209,7 @@ public class LoginListener {
                 pipeline.remove(Connections.FRAME_ENCODER);
               }
 
-              this.plugin.inject3rdParty(player, connection, pipeline);
+              this.plugin.inject3rdParty(connection, pipeline);
               if (!compressionHandshake) {
                 this.plugin.notifyCompression(pipeline, compressionEnabled);
               }
