@@ -202,21 +202,35 @@ public class ChunkDataPacket implements MinecraftPacket {
           }
         }
         if (version.compareTo(ProtocolVersion.MINECRAFT_1_17_1) > 0) {
-          long[] mask = this.create117Mask();
           if (version.compareTo(ProtocolVersion.MINECRAFT_1_20) < 0) {
             buf.writeBoolean(true); // Trust edges.
           }
-          ProtocolTools.writeBitSet(buf, version, mask); // Skylight mask.
-          ProtocolTools.writeBitSet(buf, version, mask); // BlockLight mask.
+
+          // Light data is indexed from section -1 (index 0 is the section below the world), which is why
+          // ChunkSnapshot#getLight() is one entry longer than the sections array. The chunk section mask is
+          // 0-based, so it must not be reused here: doing so shifts every light array one section down and
+          // the client renders the chunk unlit. Only sections that carry light data are advertised, and
+          // exactly one array is written per set bit, in ascending bit order.
+          LightSection[] lightSections = this.chunk.getLight();
+          BitSet lightMask = new BitSet(lightSections.length);
+          for (int i = 0; i < lightSections.length; ++i) {
+            if (lightSections[i] != null) {
+              lightMask.set(i);
+            }
+          }
+
+          long[] lightMaskBits = lightMask.toLongArray();
+          ProtocolTools.writeBitSet(buf, version, lightMaskBits); // Skylight mask.
+          ProtocolTools.writeBitSet(buf, version, lightMaskBits); // BlockLight mask.
           ProtocolUtils.writeVarInt(buf, 0); // EmptySkylight mask.
           ProtocolUtils.writeVarInt(buf, 0); // EmptyBlockLight mask.
-          ProtocolUtils.writeVarInt(buf, this.chunk.getLight().length);
-          for (LightSection section : this.chunk.getLight()) {
-            ProtocolUtils.writeByteArray(buf, section.getSkyLight().getData());
+          ProtocolUtils.writeVarInt(buf, lightMask.cardinality());
+          for (int i = lightMask.nextSetBit(0); i >= 0; i = lightMask.nextSetBit(i + 1)) {
+            ProtocolUtils.writeByteArray(buf, lightSections[i].getSkyLight().getData());
           }
-          ProtocolUtils.writeVarInt(buf, this.chunk.getLight().length);
-          for (LightSection section : this.chunk.getLight()) {
-            ProtocolUtils.writeByteArray(buf, section.getBlockLight().getData());
+          ProtocolUtils.writeVarInt(buf, lightMask.cardinality());
+          for (int i = lightMask.nextSetBit(0); i >= 0; i = lightMask.nextSetBit(i + 1)) {
+            ProtocolUtils.writeByteArray(buf, lightSections[i].getBlockLight().getData());
           }
         }
       } else {
