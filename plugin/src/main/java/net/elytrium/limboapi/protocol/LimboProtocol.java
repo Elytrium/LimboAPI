@@ -92,10 +92,14 @@ public class LimboProtocol {
 
       LIMBO_STATE_REGISTRY = (StateRegistry) UNSAFE.allocateInstance(StateRegistry.class);
 
-      VERSIONS_GETTER = MethodHandles.privateLookupIn(StateRegistry.PacketRegistry.class, MethodHandles.lookup())
-          .findGetter(StateRegistry.PacketRegistry.class, "versions", Map.class);
       VERSIONS_FIELD = StateRegistry.PacketRegistry.class.getDeclaredField("versions");
       VERSIONS_FIELD.setAccessible(true);
+      if (VERSIONS_FIELD.getType() != StateRegistry.PacketRegistry.ProtocolRegistry[].class
+          && !Map.class.isAssignableFrom(VERSIONS_FIELD.getType())) {
+        throw new IllegalStateException("Unsupported PacketRegistry.versions type: " + VERSIONS_FIELD.getType());
+      }
+      VERSIONS_GETTER = MethodHandles.lookup().findStatic(LimboProtocol.class, "getProtocolRegistryVersions",
+          MethodType.methodType(Map.class, StateRegistry.PacketRegistry.class));
 
       PACKET_ID_TO_SUPPLIER_GETTER = MethodHandles.privateLookupIn(StateRegistry.PacketRegistry.ProtocolRegistry.class, MethodHandles.lookup())
           .findGetter(StateRegistry.PacketRegistry.ProtocolRegistry.class, "packetIdToSupplier", IntObjectMap.class);
@@ -133,13 +137,40 @@ public class LimboProtocol {
     }
   }
 
+  // Velocity variants store protocol registries in a map or in an ordinal-indexed array.
+  public static Map<ProtocolVersion, StateRegistry.PacketRegistry.ProtocolRegistry> getProtocolRegistryVersions(
+      StateRegistry.PacketRegistry registry) throws IllegalAccessException {
+    Object versions = VERSIONS_FIELD.get(registry);
+    if (versions instanceof Map<?, ?>) {
+      return (Map<ProtocolVersion, StateRegistry.PacketRegistry.ProtocolRegistry>) versions;
+    }
+    if (versions instanceof StateRegistry.PacketRegistry.ProtocolRegistry[] array) {
+      Map<ProtocolVersion, StateRegistry.PacketRegistry.ProtocolRegistry> result = new EnumMap<>(ProtocolVersion.class);
+      for (ProtocolVersion version : ProtocolVersion.values()) {
+        if (version.ordinal() < array.length && array[version.ordinal()] != null) {
+          result.put(version, array[version.ordinal()]);
+        }
+      }
+      return Collections.unmodifiableMap(result);
+    }
+    throw new IllegalStateException("Unsupported PacketRegistry.versions type: " + VERSIONS_FIELD.getType());
+  }
+
   private static void overlayRegistry(StateRegistry stateRegistry,
                                       String registryName, StateRegistry.PacketRegistry playRegistry) throws Throwable {
-    StateRegistry.PacketRegistry registry = (StateRegistry.PacketRegistry) UNSAFE.allocateInstance(StateRegistry.PacketRegistry.class);
-
     Field directionField = StateRegistry.PacketRegistry.class.getDeclaredField("direction");
     directionField.setAccessible(true);
-    directionField.set(registry, directionField.get(playRegistry));
+    boolean arrayVersions = VERSIONS_FIELD.getType().isArray();
+    StateRegistry.PacketRegistry registry;
+    if (arrayVersions) {
+      // Construct the array-backed variant so its outer references and version slots are initialized.
+      var constructor = StateRegistry.PacketRegistry.class.getDeclaredConstructor(directionField.getType(), StateRegistry.class);
+      constructor.setAccessible(true);
+      registry = constructor.newInstance(directionField.get(playRegistry), stateRegistry);
+    } else {
+      registry = (StateRegistry.PacketRegistry) UNSAFE.allocateInstance(StateRegistry.PacketRegistry.class);
+      directionField.set(registry, directionField.get(playRegistry));
+    }
 
     Field versionField = StateRegistry.PacketRegistry.ProtocolRegistry.class.getDeclaredField("version");
     versionField.setAccessible(true);
@@ -148,13 +179,19 @@ public class LimboProtocol {
     // P.S. I hate it when someone uses var in code, but there I had no choice.
     var playProtocolRegistryVersions =
         (Map<ProtocolVersion, StateRegistry.PacketRegistry.ProtocolRegistry>) VERSIONS_GETTER.invokeExact(playRegistry);
-    Map<ProtocolVersion, StateRegistry.PacketRegistry.ProtocolRegistry> versions = new EnumMap<>(ProtocolVersion.class);
+    Map<ProtocolVersion, StateRegistry.PacketRegistry.ProtocolRegistry> versions = arrayVersions
+        ? getProtocolRegistryVersions(registry) : new EnumMap<>(ProtocolVersion.class);
     for (ProtocolVersion version : ProtocolVersion.values()) {
       if (!version.isLegacy() && !version.isUnknown()) {
         StateRegistry.PacketRegistry.ProtocolRegistry playProtoRegistry = playProtocolRegistryVersions.get(version);
-        var protoRegistry = (StateRegistry.PacketRegistry.ProtocolRegistry) UNSAFE.allocateInstance(StateRegistry.PacketRegistry.ProtocolRegistry.class);
-
-        versionField.set(protoRegistry, version);
+        var protoRegistry = arrayVersions ? versions.get(version)
+            : (StateRegistry.PacketRegistry.ProtocolRegistry) UNSAFE.allocateInstance(StateRegistry.PacketRegistry.ProtocolRegistry.class);
+        if (playProtoRegistry == null || protoRegistry == null) {
+          throw new IllegalStateException("Missing protocol registry for " + version);
+        }
+        if (!arrayVersions) {
+          versionField.set(protoRegistry, version);
+        }
 
         var playPacketIDToSupplier = (IntObjectMap<Supplier<? extends MinecraftPacket>>) PACKET_ID_TO_SUPPLIER_GETTER.invokeExact(playProtoRegistry);
         PACKET_ID_TO_SUPPLIER_FIELD.set(protoRegistry, new OverlayIntObjectMap<>(playPacketIDToSupplier, new IntObjectHashMap<>(16, 0.5F)));
@@ -164,11 +201,15 @@ public class LimboProtocol {
         packetClassToID.defaultReturnValue(playPacketClassToID.defaultReturnValue());
         PACKET_CLASS_TO_ID_FIELD.set(protoRegistry, new OverlayObject2IntMap<>(playPacketClassToID, packetClassToID));
 
-        versions.put(version, protoRegistry);
+        if (!arrayVersions) {
+          versions.put(version, protoRegistry);
+        }
       }
     }
 
-    VERSIONS_FIELD.set(registry, Collections.unmodifiableMap(versions));
+    if (!arrayVersions) {
+      VERSIONS_FIELD.set(registry, Collections.unmodifiableMap(versions));
+    }
 
     Field fallbackField = StateRegistry.PacketRegistry.class.getDeclaredField("fallback");
     fallbackField.setAccessible(true);
@@ -599,8 +640,12 @@ public class LimboProtocol {
   public static void register(StateRegistry.PacketRegistry registry,
                               Class<?> packetClass, Supplier<?> packetSupplier, StateRegistry.PacketMapping... mappings) {
     try {
-      var versions = (Map<ProtocolVersion, StateRegistry.PacketRegistry.ProtocolRegistry>) VERSIONS_GETTER.invokeExact(registry);
-      List<OverlayMap<?, ?>> overlayMaps = versions.values().stream().flatMap(protocolRegistry -> {
+      // Registration only needs the values. Avoid rebuilding an EnumMap for every packet.
+      Object versions = VERSIONS_FIELD.get(registry);
+      Stream<StateRegistry.PacketRegistry.ProtocolRegistry> registries = versions instanceof StateRegistry.PacketRegistry.ProtocolRegistry[] array
+          ? Arrays.stream(array).filter(value -> value != null)
+          : ((Map<ProtocolVersion, StateRegistry.PacketRegistry.ProtocolRegistry>) versions).values().stream();
+      List<OverlayMap<?, ?>> overlayMaps = registries.flatMap(protocolRegistry -> {
         try {
           var idToSupplier = (IntObjectMap<Supplier<? extends MinecraftPacket>>) PACKET_ID_TO_SUPPLIER_GETTER.invokeExact(protocolRegistry);
           var classToId = (Object2IntMap<Class<? extends MinecraftPacket>>) PACKET_CLASS_TO_ID_GETTER.invokeExact(protocolRegistry);
@@ -618,8 +663,11 @@ public class LimboProtocol {
       }).toList();
 
       overlayMaps.forEach(overlayMap -> overlayMap.setOverride(true));
-      REGISTER_METHOD.invokeExact(registry, packetClass, packetSupplier, mappings);
-      overlayMaps.forEach(overlayMap -> overlayMap.setOverride(false));
+      try {
+        REGISTER_METHOD.invokeExact(registry, packetClass, packetSupplier, mappings);
+      } finally {
+        overlayMaps.forEach(overlayMap -> overlayMap.setOverride(false));
+      }
     } catch (Throwable e) {
       throw new ReflectionException(e);
     }

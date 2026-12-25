@@ -28,8 +28,6 @@ import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
-import com.velocitypowered.natives.compression.VelocityCompressor;
-import com.velocitypowered.natives.util.Natives;
 import com.velocitypowered.proxy.VelocityServer;
 import com.velocitypowered.proxy.connection.MinecraftConnection;
 import com.velocitypowered.proxy.connection.MinecraftSessionHandler;
@@ -37,7 +35,6 @@ import com.velocitypowered.proxy.connection.client.ConnectedPlayer;
 import com.velocitypowered.proxy.event.VelocityEventManager;
 import com.velocitypowered.proxy.network.Connections;
 import com.velocitypowered.proxy.protocol.MinecraftPacket;
-import com.velocitypowered.proxy.protocol.ProtocolUtils;
 import com.velocitypowered.proxy.protocol.StateRegistry;
 import com.velocitypowered.proxy.protocol.VelocityConnectionEvent;
 import com.velocitypowered.proxy.protocol.netty.MinecraftCompressDecoder;
@@ -512,9 +509,8 @@ public class LimboAPI implements LimboFactory {
       pipeline.addFirst(Connections.COMPRESSION_ENCODER, new ChannelOutboundHandlerAdapter());
     } else {
       int level = this.server.getConfiguration().getCompressionLevel();
-      VelocityCompressor compressor = Natives.compress.get().create(level);
       pipeline.addBefore(Connections.MINECRAFT_ENCODER, Connections.COMPRESSION_ENCODER,
-          new MinecraftCompressorAndLengthEncoder(threshold, compressor));
+          Compression.encoder(threshold, level));
       pipeline.remove(Connections.FRAME_ENCODER);
     }
   }
@@ -535,8 +531,7 @@ public class LimboAPI implements LimboFactory {
       decoder = new MinecraftDiscardCompressDecoder();
     } else {
       int level = this.server.getConfiguration().getCompressionLevel();
-      VelocityCompressor compressor = Natives.compress.get().create(level);
-      decoder = new MinecraftLimitedCompressDecoder(threshold, compressor);
+      decoder = new MinecraftLimitedCompressDecoder(threshold, Compression.decoder(threshold, level));
     }
 
     if (Settings.IMP.MAIN.COMPATIBILITY_MODE && pipeline.context(Connections.COMPRESSION_DECODER) != null) {
@@ -555,18 +550,15 @@ public class LimboAPI implements LimboFactory {
     } else {
       int level = this.server.getConfiguration().getCompressionLevel();
       int compressionThreshold = this.server.getConfiguration().getCompressionThreshold();
-      VelocityCompressor compressor = Natives.compress.get().create(level);
       if (!Settings.IMP.MAIN.COMPATIBILITY_MODE) {
-        MinecraftCompressorAndLengthEncoder encoder = new MinecraftCompressorAndLengthEncoder(compressionThreshold, compressor);
+        MinecraftCompressorAndLengthEncoder encoder = Compression.encoder(compressionThreshold, level);
         pipeline.remove(compressionHandler);
         pipeline.addBefore(Connections.MINECRAFT_ENCODER, Connections.COMPRESSION_ENCODER, encoder);
       }
 
       if (pipeline.get(Connections.COMPRESSION_DECODER) instanceof LimboCompressDecoder) {
-        MinecraftCompressDecoder decoder = new MinecraftCompressDecoder(compressionThreshold, compressor, ProtocolUtils.Direction.SERVERBOUND);
+        MinecraftCompressDecoder decoder = Compression.decoder(compressionThreshold, level);
         pipeline.replace(Connections.COMPRESSION_DECODER, Connections.COMPRESSION_DECODER, decoder);
-      } else if (Settings.IMP.MAIN.COMPATIBILITY_MODE) {
-        compressor.close();
       }
     }
   }
