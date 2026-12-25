@@ -45,7 +45,6 @@ import com.velocitypowered.api.proxy.player.TabList;
 import com.velocitypowered.api.util.GameProfile;
 import com.velocitypowered.api.util.UuidUtils;
 import com.velocitypowered.proxy.VelocityServer;
-import com.velocitypowered.proxy.config.PlayerInfoForwarding;
 import com.velocitypowered.proxy.config.VelocityConfiguration;
 import com.velocitypowered.proxy.connection.MinecraftConnection;
 import com.velocitypowered.proxy.connection.client.AuthSessionHandler;
@@ -64,7 +63,9 @@ import io.netty.channel.ChannelPipeline;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.util.Objects;
 import java.util.UUID;
@@ -89,6 +90,9 @@ public class LoginListener {
 
   private static final ClosedMinecraftConnection CLOSED_MINECRAFT_CONNECTION;
 
+  private static final Method FORWARDING_MODE;
+  private static final Constructor<? extends TabList> KEYED_TAB_LIST;
+  private static final Constructor<? extends TabList> LEGACY_TAB_LIST;
   private static final MethodHandle DELEGATE_FIELD;
   private static final BiConsumer<Object, MinecraftConnection> MC_CONNECTION_SETTER;
   private static final BiConsumer<Object, ConnectedPlayer> CONNECTED_PLAYER_SETTER;
@@ -178,9 +182,9 @@ public class LoginListener {
           if (connection.getProtocolVersion().noLessThan(ProtocolVersion.MINECRAFT_1_19_3)) {
             TAB_LIST_SETTER.accept(player, new RewritingVelocityTabList(player));
           } else if (connection.getProtocolVersion().noLessThan(ProtocolVersion.MINECRAFT_1_8)) {
-            TAB_LIST_SETTER.accept(player, new RewritingKeyedVelocityTabList(player, this.server));
+            TAB_LIST_SETTER.accept(player, KEYED_TAB_LIST.newInstance(player, this.server));
           } else {
-            TAB_LIST_SETTER.accept(player, new RewritingVelocityTabListLegacy(player, this.server));
+            TAB_LIST_SETTER.accept(player, LEGACY_TAB_LIST.newInstance(player, this.server));
           }
 
           if (connection.getProtocolVersion().compareTo(ProtocolVersion.MINECRAFT_1_20_2) >= 0) {
@@ -216,7 +220,7 @@ public class LoginListener {
 
               VelocityConfiguration configuration = this.server.getConfiguration();
               UUID playerUniqueID = player.getUniqueId();
-              if (configuration.getPlayerInfoForwardingMode() == PlayerInfoForwarding.NONE) {
+              if ("NONE".equals(((Enum<?>) FORWARDING_MODE.invoke(configuration)).name())) {
                 playerUniqueID = UuidUtils.generateOfflinePlayerUuid(player.getUsername());
               }
 
@@ -315,10 +319,22 @@ public class LoginListener {
     });
   }
 
+  private static Constructor<? extends TabList> tabListConstructor(Class<? extends TabList> type) throws ReflectiveOperationException {
+    try {
+      type.getSuperclass().getConstructor(ConnectedPlayer.class, VelocityServer.class);
+    } catch (NoSuchMethodException legacy) {
+      return type.getConstructor(ConnectedPlayer.class, com.velocitypowered.api.proxy.ProxyServer.class);
+    }
+    return Class.forName(type.getName() + "442").asSubclass(TabList.class).getConstructor(ConnectedPlayer.class, VelocityServer.class);
+  }
+
   static {
     CLOSED_MINECRAFT_CONNECTION = new ClosedMinecraftConnection(new ClosedChannel(new DummyEventPool()), null);
 
     try {
+      KEYED_TAB_LIST = tabListConstructor(RewritingKeyedVelocityTabList.class);
+      LEGACY_TAB_LIST = tabListConstructor(RewritingVelocityTabListLegacy.class);
+      FORWARDING_MODE = VelocityConfiguration.class.getMethod("getPlayerInfoForwardingMode");
       CONNECTED_PLAYER_CONSTRUCTOR = MethodHandles.privateLookupIn(ConnectedPlayer.class, MethodHandles.lookup())
           .findConstructor(ConnectedPlayer.class,
               MethodType.methodType(

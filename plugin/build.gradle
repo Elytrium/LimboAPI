@@ -2,6 +2,7 @@
 
 buildscript() {
   dependencies() {
+    classpath('org.ow2.asm:asm-commons:9.9.1')
     classpath(libs.tool.commons.io)
     classpath(libs.tool.google.guava)
   }
@@ -17,6 +18,10 @@ compileJava() {
   getOptions().setEncoding("UTF-8")
 }
 
+configurations {
+  fastPrepareSources
+}
+
 dependencies() {
   implementation(project(":api"))
   implementation(libs.elytrium.commons.config)
@@ -24,7 +29,7 @@ dependencies() {
   implementation(libs.elytrium.commons.velocity)
   implementation(libs.elytrium.commons.kyori)
 
-  implementation(libs.elytrium.fastprepare)
+  fastPrepareSources("net.elytrium:fastprepare:${libs.versions.elytrium.fastprepare.get()}:sources") { transitive = false }
   compileOnly(libs.minecraft.velocity.api)
   annotationProcessor(libs.minecraft.velocity.api)
   compileOnly(libs.minecraft.velocity.proxy) // From Elytrium Repo.
@@ -40,7 +45,71 @@ dependencies() {
   compileOnly(libs.tool.spotbugs.annotations)
 }
 
+// FastPrepare 1.1.0 hard-links the old encoder constructor. Keep its cache and lifecycle,
+// but route codec construction and buffer preferences through the proxy adapter.
+def prepareFastPrepare = tasks.register("prepareFastPrepare", Sync) {
+  from({ zipTree(configurations.fastPrepareSources.singleFile) })
+  include("**/*.java")
+  into(layout.buildDirectory.dir("generated/fastprepare"))
+  filteringCharset = "UTF-8"
+  filesMatching("**/PreparedPacketFactory.java") {
+    filter { String line ->
+      // The replaced try-with-resources block no longer needs its SpotBugs suppression.
+      if (line.startsWith("import com.velocitypowered.natives.") || line.startsWith("import edu.umd.cs.findbugs.annotations.SuppressFBWarnings")
+          || line.startsWith('@SuppressFBWarnings("RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE")')) {
+        return null
+      }
+      return line.replace("import com.velocitypowered.proxy.protocol.netty.MinecraftCompressorAndLengthEncoder;",
+              "import com.velocitypowered.proxy.protocol.netty.MinecraftCompressorAndLengthEncoder;\nimport net.elytrium.limboapi.Compression;")
+          .replace("new MinecraftCompressorAndLengthEncoder(this.compressionThreshold, Natives.compress.get().create(level))",
+              "Compression.encoder(this.compressionThreshold, level)")
+          .replace("new NativeSetupException(failure)", "new IllegalStateException(failure)")
+          .replace("Natives.cipher.get() == JavaVelocityCipher.FACTORY", "Compression.javaCipher()")
+    }
+  }
+  doLast {
+    File factory = new File(destinationDir, "net/elytrium/fastprepare/PreparedPacketFactory.java")
+    String source = factory.getText("UTF-8")
+    int start = source.indexOf("      try (VelocityCompressor")
+    int end = source.indexOf("      JAVA_CIPHER =", start)
+    if (start < 0 || end < 0 || !source.contains("Compression.encoder(")) {
+      throw new GradleException("Review FastPrepare codec integration for this version")
+    }
+    factory.setText(source.substring(0, start) + "      DIRECT_BYTEBUF_PREFERRED_FOR_COMPRESSOR = Compression.directBuffers();\n"
+        + source.substring(end), "UTF-8")
+  }
+}
+
+compileJava.source(prepareFastPrepare)
+
+// The 4.4.2 tab-list superclass constructors and proxyServer fields use VelocityServer.
+// Emit matching subclasses at build time so both ABIs retain the same UUID rewriting.
+def tabListVariants = tasks.register("tabListVariants") {
+  dependsOn(compileJava)
+  def compiled = compileJava.destinationDirectory
+  def output = layout.buildDirectory.dir("tablist-variants")
+  inputs.dir(compiled)
+  outputs.dir(output)
+  doLast {
+    ["RewritingKeyedVelocityTabList", "RewritingVelocityTabListLegacy"].each { name ->
+      String original = "net/elytrium/limboapi/injection/tablist/" + name
+      String variant = original + "442"
+      def reader = new org.objectweb.asm.ClassReader(new File(compiled.get().asFile, original + ".class").bytes)
+      def writer = new org.objectweb.asm.ClassWriter(0)
+      def remapper = new org.objectweb.asm.commons.SimpleRemapper([
+          (original): variant,
+          "com/velocitypowered/api/proxy/ProxyServer": "com/velocitypowered/proxy/VelocityServer"
+      ])
+      reader.accept(new org.objectweb.asm.commons.ClassRemapper(writer, remapper), 0)
+      File target = new File(output.get().asFile, variant + ".class")
+      target.parentFile.mkdirs()
+      target.bytes = writer.toByteArray()
+    }
+  }
+}
+
 shadowJar() {
+  from(tabListVariants)
   getArchiveClassifier().set("")
   setArchiveFileName("limboapi-${project.version}.jar")
 
@@ -306,7 +375,11 @@ File generateData(MinecraftVersion version) {
     File java = new File(System.getProperty("java.home"), "bin/java")
     commandLine = ["bash", "-c", String.format(command, java)]
   }
-  commandLine.execute([], parent).waitFor()
+  def process = commandLine.execute([], parent)
+  process.waitForProcessOutput(System.out, System.err)
+  if (process.exitValue() != 0) {
+    throw new GradleException("Minecraft data generation failed for " + version)
+  }
 
   // Remove/compact files, reduces disk usage from ~2.9gb to ~92mb (or ~9.5mb on a compressed filesystem)
   jarFile.delete()

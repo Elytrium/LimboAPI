@@ -17,7 +17,6 @@
 
 package net.elytrium.limboapi.injection.packet;
 
-import com.velocitypowered.api.network.ProtocolVersion;
 import com.velocitypowered.proxy.connection.MinecraftSessionHandler;
 import com.velocitypowered.proxy.connection.backend.BackendPlaySessionHandler;
 import com.velocitypowered.proxy.connection.backend.VelocityServerConnection;
@@ -30,7 +29,6 @@ import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.elytrium.commons.utils.reflection.ReflectionException;
@@ -85,13 +83,15 @@ public class LegacyPlayerListItemHook extends LegacyPlayerListItemPacket {
   }
 
   public static void init(LimboAPI plugin, StateRegistry.PacketRegistry registry) throws ReflectiveOperationException {
-    // See LimboProtocol#overlayRegistry about var.
-    var playProtocolRegistryVersions = (Map<ProtocolVersion, StateRegistry.PacketRegistry.ProtocolRegistry>) LimboProtocol.VERSIONS_FIELD.get(registry);
+    var playProtocolRegistryVersions = LimboProtocol.getProtocolRegistryVersions(registry);
     playProtocolRegistryVersions.forEach((protocolVersion, protocolRegistry) -> {
       try {
         var packetIDToSupplier = (IntObjectMap<Supplier<? extends MinecraftPacket>>) LimboProtocol.PACKET_ID_TO_SUPPLIER_FIELD.get(protocolRegistry);
         var packetClassToID = (Object2IntMap<Class<? extends MinecraftPacket>>) LimboProtocol.PACKET_CLASS_TO_ID_FIELD.get(protocolRegistry);
 
+        if (!packetClassToID.containsKey(LegacyPlayerListItemPacket.class)) {
+          return;
+        }
         int id = packetClassToID.getInt(LegacyPlayerListItemPacket.class);
         packetClassToID.put(LegacyPlayerListItemHook.class, id);
         packetIDToSupplier.put(id, () -> new LegacyPlayerListItemHook(plugin));

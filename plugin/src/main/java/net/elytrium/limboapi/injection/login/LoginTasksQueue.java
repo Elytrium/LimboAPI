@@ -82,6 +82,7 @@ import org.slf4j.Logger;
 
 public class LoginTasksQueue {
 
+  private static final MethodHandle REGISTER_CONNECTION;
   private static final MethodHandle PROFILE_FIELD;
   private static final PermissionProvider DEFAULT_PERMISSIONS;
   private static final MethodHandle SET_PERMISSION_FUNCTION_METHOD;
@@ -213,7 +214,7 @@ public class LoginTasksQueue {
 
     Logger logger = LimboAPI.getLogger();
     String serverIdHash = (String) SERVER_ID_HASH_GETTER.invokeExact((AuthSessionHandler) this.handler);
-    this.server.getEventManager().fire(new LoginEvent(this.player, serverIdHash)).thenAcceptAsync(event -> {
+    this.server.getEventManager().fire(new LoginEvent(this.player, serverIdHash)).thenComposeAsync(event -> {
       if (connection.isClosed()) {
         // The player was disconnected.
         this.server.getEventManager().fireAndForget(new DisconnectEvent(this.player, DisconnectEvent.LoginStatus.CANCELLED_BY_USER_BEFORE_COMPLETE));
@@ -222,21 +223,35 @@ public class LoginTasksQueue {
         if (reason.isPresent()) {
           this.player.disconnect0(reason.get(), false);
         } else {
-          if (this.server.registerConnection(this.player)) {
-            if (connection.getActiveSessionHandler() instanceof LoginConfirmHandler confirm) {
+          return this.registerConnection().thenAcceptAsync(registered -> {
+            if (connection.isClosed()) {
+              return;
+            }
+            if (!registered) {
+              this.player.disconnect0(Component.translatable("velocity.error.already-connected-proxy"), false);
+            } else if (connection.getActiveSessionHandler() instanceof LoginConfirmHandler confirm) {
               confirm.waitForConfirmation(() -> this.connectToServer(logger, this.player, connection));
             } else {
               this.connectToServer(logger, this.player, connection);
             }
-          } else {
-            this.player.disconnect0(Component.translatable("velocity.error.already-connected-proxy"), false);
-          }
+          }, connection.eventLoop());
         }
       }
+      return CompletableFuture.completedFuture(null);
     }, connection.eventLoop()).exceptionally(t -> {
       logger.error("Exception while completing login initialisation phase for {}", this.player, t);
       return null;
     });
+  }
+
+  @SuppressWarnings("unchecked")
+  private CompletableFuture<Boolean> registerConnection() {
+    try {
+      Object result = REGISTER_CONNECTION.invoke(this.server, this.player);
+      return result instanceof Boolean registered ? CompletableFuture.completedFuture(registered) : (CompletableFuture<Boolean>) result;
+    } catch (Throwable e) {
+      return CompletableFuture.failedFuture(e);
+    }
   }
 
   @SuppressFBWarnings("NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE")
@@ -292,6 +307,7 @@ public class LoginTasksQueue {
 
   static {
     try {
+      REGISTER_CONNECTION = MethodHandles.lookup().unreflect(VelocityServer.class.getMethod("registerConnection", ConnectedPlayer.class));
       PROFILE_FIELD = MethodHandles.privateLookupIn(ConnectedPlayer.class, MethodHandles.lookup())
           .findSetter(ConnectedPlayer.class, "profile", GameProfile.class);
 
