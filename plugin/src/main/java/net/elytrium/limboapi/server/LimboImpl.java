@@ -216,7 +216,9 @@ public class LimboImpl implements Limbo {
         .prepare(joinGame1194, ProtocolVersion.MINECRAFT_1_19_4, ProtocolVersion.MINECRAFT_1_19_4)
         .prepare(joinGame120, ProtocolVersion.MINECRAFT_1_20, ProtocolVersion.MINECRAFT_1_20_5)
         .prepare(joinGame121, ProtocolVersion.MINECRAFT_1_21, ProtocolVersion.MINECRAFT_1_21)
-        .prepare(joinGame1212, ProtocolVersion.MINECRAFT_1_21_2);
+        .prepare(joinGame1212, ProtocolVersion.MINECRAFT_1_21_2, ProtocolVersion.MINECRAFT_26_2);
+        .prepare(joinGame263, ProtocolVersion.MINECRAFT_26_3, ProtocolVersion.MINECRAFT_26_3);
+        .prepare(joinGame264, ProtocolVersion.MINECRAFT_26_4);
 
     PreparedPacket fastRejoinPackets = this.plugin.createPreparedPacket();
     this.createFastClientServerSwitch(legacyJoinGame, ProtocolVersion.MINECRAFT_1_7_2)
