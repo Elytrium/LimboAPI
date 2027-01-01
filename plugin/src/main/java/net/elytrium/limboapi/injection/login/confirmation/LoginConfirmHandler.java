@@ -21,11 +21,16 @@ import com.velocitypowered.api.network.ProtocolVersion;
 import com.velocitypowered.proxy.connection.MinecraftConnection;
 import com.velocitypowered.proxy.connection.MinecraftSessionHandler;
 import com.velocitypowered.proxy.connection.client.ConnectedPlayer;
+import com.velocitypowered.proxy.network.Connections;
 import com.velocitypowered.proxy.protocol.MinecraftPacket;
 import com.velocitypowered.proxy.protocol.StateRegistry;
+import com.velocitypowered.proxy.protocol.packet.ConnectionOptions;
 import com.velocitypowered.proxy.protocol.packet.LoginAcknowledgedPacket;
+import com.velocitypowered.proxy.protocol.packet.ServerLoginSuccessPacket;
 import io.netty.buffer.ByteBuf;
+import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelPipeline;
 import io.netty.util.ReferenceCountUtil;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -35,6 +40,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.elytrium.commons.utils.reflection.ReflectionException;
 import net.elytrium.limboapi.LimboAPI;
+import net.elytrium.limboapi.Settings;
 
 public class LoginConfirmHandler implements MinecraftSessionHandler {
 
@@ -48,6 +54,7 @@ public class LoginConfirmHandler implements MinecraftSessionHandler {
   private final List<MinecraftPacket> queuedPackets = new ArrayList<>();
   private final MinecraftConnection connection;
   private int pendingCompressionThreshold = -1;
+  private ServerLoginSuccessPacket loginSuccess;
   private ConnectedPlayer player;
 
   public LoginConfirmHandler(LimboAPI plugin, MinecraftConnection connection) {
@@ -61,6 +68,10 @@ public class LoginConfirmHandler implements MinecraftSessionHandler {
 
   public void setPendingCompressionThreshold(int pendingCompressionThreshold) {
     this.pendingCompressionThreshold = pendingCompressionThreshold;
+  }
+
+  public void setLoginSuccess(ServerLoginSuccessPacket loginSuccess) {
+    this.loginSuccess = loginSuccess;
   }
 
   public boolean isDone() {
@@ -99,10 +110,20 @@ public class LoginConfirmHandler implements MinecraftSessionHandler {
 
   @Override
   public boolean handle(LoginAcknowledgedPacket packet) {
+    ServerLoginSuccessPacket sentLoginSuccess = this.loginSuccess;
+    this.loginSuccess = null;
     if (this.connection.getProtocolVersion().compareTo(ProtocolVersion.MINECRAFT_26_4) >= 0
-        && this.pendingCompressionThreshold >= 0) {
-      this.plugin.applyCompression(this.connection.getChannel().pipeline(), this.pendingCompressionThreshold);
-      this.plugin.notifyCompression(this.connection.getChannel().pipeline(), true);
+        && this.pendingCompressionThreshold >= 0
+        && (sentLoginSuccess == null || ConnectionOptions.isCompression(sentLoginSuccess.getOptions()))) {
+      ChannelPipeline pipeline = this.connection.getChannel().pipeline();
+      this.plugin.applyCompression(pipeline, this.pendingCompressionThreshold);
+      this.plugin.notifyCompression(pipeline, true);
+      if (!Settings.IMP.MAIN.COMPATIBILITY_MODE && pipeline.get(Connections.COMPRESSION_ENCODER) == null) {
+        ChannelHandler frameHandler = pipeline.get(Connections.FRAME_ENCODER);
+        if (frameHandler != null) {
+          pipeline.remove(frameHandler);
+        }
+      }
     }
 
     this.plugin.setState(this.connection, StateRegistry.CONFIG);
@@ -136,6 +157,7 @@ public class LoginConfirmHandler implements MinecraftSessionHandler {
 
   @Override
   public void disconnected() {
+    this.loginSuccess = null;
     try {
       if (this.player != null) {
         try {

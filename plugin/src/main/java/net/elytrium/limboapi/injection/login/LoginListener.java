@@ -220,17 +220,24 @@ public class LoginListener {
                 playerUniqueID = UuidUtils.generateOfflinePlayerUuid(player.getUsername());
               }
 
-              ServerLoginSuccessPacket success = new ServerLoginSuccessPacket();
-              success.setUsername(player.getUsername());
-              success.setProperties(player.getGameProfileProperties());
-              success.setUuid(playerUniqueID);
-              success.setSessionId(this.server.getSessionId());
-              if (compressionEnabled) {
-                success.setOptions(ConnectionOptions.COMPRESSION);
-              }
-
+              ServerLoginSuccessPacket success;
               if (Settings.IMP.MAIN.COMPATIBILITY_MODE) {
+                success = new ServerLoginSuccessPacket();
+                success.setUsername(player.getUsername());
+                success.setProperties(player.getGameProfileProperties());
+                success.setUuid(playerUniqueID);
+                success.setSessionId(this.server.getSessionId());
+                if (compressionEnabled) {
+                  success.setOptions(ConnectionOptions.COMPRESSION);
+                }
+
+                if (compressionHandshake) {
+                  loginHandler.setLoginSuccess(success);
+                }
                 connection.write(success);
+                if (compressionHandshake && !ConnectionOptions.isCompression(success.getOptions())) {
+                  loginHandler.setPendingCompressionThreshold(-1);
+                }
               } else {
                 ServerLoginSuccessHook successHook = new ServerLoginSuccessHook();
                 successHook.setUsername(player.getUsername());
@@ -241,6 +248,17 @@ public class LoginListener {
                   successHook.setOptions(ConnectionOptions.COMPRESSION);
                 }
                 connection.write(successHook);
+
+                success = new ServerLoginSuccessPacket();
+                success.setUsername(successHook.getUsername());
+                success.setProperties(successHook.getProperties());
+                success.setUuid(successHook.getUuid());
+                success.setSessionId(this.server.getSessionId());
+                success.setOptions(successHook.getOptions());
+
+                if (compressionHandshake && !ConnectionOptions.isCompression(success.getOptions())) {
+                  loginHandler.setPendingCompressionThreshold(-1);
+                }
 
                 ChannelHandler compressionHandler = pipeline.get(Connections.COMPRESSION_ENCODER);
                 if (compressionHandler != null) {
